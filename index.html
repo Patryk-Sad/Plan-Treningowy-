@@ -6,6 +6,7 @@
 <title>Mój plan treningowy</title>
 <meta name="claude:search" content="Osobista aplikacja z planem treningowym FBW na siłownię, z dniami A, B i C. Pokazuje ćwiczenia z partiami mięśniowymi, seriami, powtórzeniami, wskazówkami i linkami do filmów instruktażowych oraz pozwala zapisywać ciężar początkowy, ostatni i bieżący, a także ciężar i powtórzenia każdej serii osobno, i sama podpowiada ciężar na kolejny trening. W nagłówku jest zegar i stoper, a całość ma ciemny motyw. Ma kalendarz do zaznaczania, który trening wykonano danego dnia. Przypomina dziennik treningowy lub aplikację do śledzenia postępów na siłowni.">
 <meta name="theme-color" content="#0b0e12">
+<script>try{var b=localStorage.getItem("fbw-plan-v1-bg");if(b&&b!=="grafit")document.documentElement.dataset.bg=b}catch(e){}</script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -14,6 +15,9 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f3f4f1,#101317);--card:light-dark(#fff,#191d23);--ink:light-dark(#14171c,#eceef1);--mute:light-dark(#5d646e,#9aa2ad);--line:light-dark(#e2e4e0,#2a3038);--band:light-dark(#17202b,#0b0e12);--acc:#ff5a36;--A:light-dark(#2f6fe0,#6d9cf0);--B:light-dark(#1f9a5a,#4cc287);--C:light-dark(#e07a14,#f0a24c);--Abg:light-dark(#e3ecfc,#1a2740);--Bbg:light-dark(#dff3e8,#16302a);--Cbg:light-dark(#fcebd8,#3a2814);--X:light-dark(#7c4dd6,#a98bf0);--Xbg:light-dark(#efe8fc,#2a2140)}
 :root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+:root[data-bg=oled]{--bg:#000;--card:#121212;--line:#2a2a2a;--band:#000}
+:root[data-bg=navy]{--bg:#0c1424;--card:#152038;--line:#25324f;--band:#08101d}
+:root[data-bg=green]{--bg:#0d1714;--card:#15231e;--line:#23362e;--band:#09110e}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3,.big{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
@@ -275,6 +279,15 @@ main{padding:20px 0 60px}
 .rule h3{font-size:22px;margin-bottom:4px}
 .rule p{margin:0;color:var(--mute)}
 .bk{margin-top:10px;max-width:760px}.imp{flex:1;min-height:46px;border-radius:12px;display:grid;place-items:center;font-weight:600;cursor:pointer}
+.bk .row{flex-wrap:wrap}
+.bk .row>*{white-space:nowrap;text-align:center}
+#csv{flex-basis:100%;order:3}
+.bgs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.bgs button{display:grid;justify-items:center;gap:6px;border:0;background:none;font-size:13px;color:var(--mute);min-height:44px;padding:4px 0}
+.bgs i{width:48px;height:48px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center}
+.bgs i::after{content:"";width:16px;height:16px;border-radius:50%;background:var(--acc)}
+.bgs button[aria-checked=true]{color:var(--ink);font-weight:600}
+.bgs button[aria-checked=true] i{border:3px solid var(--acc)}
 .rule.warn{border-left:6px solid var(--acc)}
 </style>
 
@@ -338,6 +351,11 @@ main{padding:20px 0 60px}
 
  <section class="view" id="v-rules" hidden>
   <div class="rules" id="rules"></div>
+  <div class="rule bk">
+   <h3>Wygląd</h3>
+   <p>Wybierz tło aplikacji.</p>
+   <div class="bgs" id="bgs" role="radiogroup" aria-label="Tło aplikacji"></div>
+  </div>
   <div class="rule bk">
    <h3>Kopia zapasowa</h3>
    <p>Dane są tylko na tym telefonie. Co jakiś czas pobierz kopię – przyda się po zmianie telefonu albo wyczyszczeniu danych przeglądarki.</p>
@@ -802,6 +820,11 @@ $('#imp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)re
   for(const k in v.sets){const x=v.sets[k];if(x.kg==null||x.kg==='')continue;if(/[a-ząćęłńóśźż]/i.test(String(x.kg))&&!/kg/i.test(String(x.kg)))continue;
    const nv=kgVal(x.kg,BWX.includes(e.id)||/^\s*\+/.test(x.kg));if(nv&&nv!==x.kg){x.kg=nv;ch=1}}}
  if(ch)saveLocal();try{localStorage.setItem(LS+'-mig1','1')}catch(e){}})();
+const BGS=[['grafit','Grafit','#101317','#0b0e12'],['oled','Czerń OLED','#000000','#000000'],['navy','Granat','#0c1424','#08101d'],['green','Zieleń','#0d1714','#09110e']];
+function setBg(k,save){const b=BGS.find(x=>x[0]===k)||BGS[0];if(b[0]==='grafit')delete document.documentElement.dataset.bg;else document.documentElement.dataset.bg=b[0];const m=document.querySelector('meta[name=theme-color]');if(m)m.content=b[3];if(save)try{localStorage.setItem(LS+'-bg',b[0])}catch(e){}
+ $('#bgs').innerHTML=BGS.map(x=>`<button role="radio" aria-checked="${x[0]===b[0]}" data-bg="${x[0]}"><i style="background:${x[2]}"></i>${x[1]}</button>`).join('');if(view==='prog')renderProg()}
+$('#bgs').addEventListener('click',e=>{const t=e.target.closest('[data-bg]');if(t)setBg(t.dataset.bg,1)});
+{let k='grafit';try{k=localStorage.getItem(LS+'-bg')||'grafit'}catch(e){}setBg(k)}
 day=nextW();
 try{const v=localStorage.getItem(LS+'-view');if(v)view=v}catch(e){}
 show(view);all();
