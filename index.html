@@ -34,6 +34,10 @@ header p{margin:4px 0 0;color:#b9c0ca;font-size:15px}
 .today{background:#ffffff14;border-radius:14px;padding:10px 16px;display:flex;gap:12px;align-items:center}
 .today b{font-family:"Barlow Condensed";font-size:30px;line-height:1;color:var(--acc)}
 .today span{font-size:14px;color:#cfd5dd}
+.today>span{display:grid;gap:3px}
+.wk{display:flex;align-items:center;gap:5px;font-size:12px!important;color:#9aa3ae!important}
+.wk i{width:10px;height:10px;border-radius:50%;border:2px solid var(--acc)}
+.wk i.on{background:var(--acc)}
 nav{display:flex;gap:4px;margin-top:20px}
 nav button{background:none;border:0;color:#b9c0ca;padding:12px 16px;min-height:44px;border-radius:10px 10px 0 0;font-weight:600}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
@@ -61,7 +65,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
      <span id="time" aria-label="Aktualna godzina"></span>
      <div class="sw" id="sw" aria-label="Stoper"><span id="swT">0:00</span><button class="go" id="swGo" aria-label="Start stopera">▶</button><button id="swR" aria-label="Zeruj stoper">↺</button></div>
     </div>
-    <div class="today"><b id="nextDay">A</b><span id="nextTxt">Następny trening</span></div>
+    <div class="today"><b id="nextDay">A</b><span><span id="nextTxt">Następny trening</span><span class="wk" id="wk"></span></span></div>
    </div>
   </div>
   <nav role="tablist">
@@ -337,7 +341,7 @@ main{padding:20px 0 60px}
   <div class="rule bk">
    <h3>Kopia zapasowa</h3>
    <p>Dane są tylko na tym telefonie. Co jakiś czas pobierz kopię – przyda się po zmianie telefonu albo wyczyszczeniu danych przeglądarki.</p>
-   <div class="row"><button class="pri" id="exp">Pobierz kopię</button><label class="sec imp">Wczytaj kopię<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
+   <div class="row"><button class="pri" id="exp">Pobierz kopię</button><button class="sec" id="csv">Excel (CSV)</button><label class="sec imp">Wczytaj kopię<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
    <p id="bkMsg"></p>
   </div>
  </section>
@@ -424,6 +428,9 @@ let day='A',view='plan';
 
 function head(){
  const n=nextW(),today=ymd(new Date()),t=S['day-'+today];
+ const now=new Date(),mon=new Date(now.getFullYear(),now.getMonth(),now.getDate()-((now.getDay()+6)%7)),ms=ymd(mon),su=ymd(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+6));
+ const cnt=logs().filter(x=>x.date>=ms&&x.date<=su).length;
+ $('#wk').innerHTML=[0,1,2].map(i=>`<i class="${i<cnt?'on':''}"></i>`).join('')+`<span>Ten tydzień: ${cnt}/3${cnt>3?' 💪':''}</span>`;
  $('#nextDay').textContent=n;
  $('#nextTxt').textContent=(t&&!t.deleted&&t.w)?'Dzisiaj zrobione · '+DAYS[n]:'Następny trening · '+DAYS[n];
 }
@@ -544,7 +551,7 @@ function curVal(e){
 function curTile(e){
  const c=curVal(e);
  const why=c.manual?(c.auto&&c.auto.val!==c.val?'Ustawione ręcznie · auto proponuje '+c.auto.val:'Ustawione ręcznie'):(c.why||'Wpisz ciężar, od którego zaczynasz');
- return `<div class="w cur"><small><label for="i-${e.id}">Bieżące · ${c.manual?'ręcznie':'auto'}</label></small><input id="i-${e.id}" data-id="${e.id}" value="${esc(c.val)}" placeholder="${e.w==='—'?'—':'wpisz, np. '+esc(e.w)}" enterkeyhint="done"><em class="why${c.up?' up':''}${c.down?' down':''}">${esc(why)}</em>${c.manual&&c.auto?`<button class="auto" data-auto="${e.id}">Przywróć auto</button>`:''}</div>`;
+ return `<div class="w cur"><small><label for="i-${e.id}">Bieżące · ${c.manual?'ręcznie':'auto'}</label></small>${U('kg',`<input id="i-${e.id}" data-id="${e.id}" value="${esc(nS(c.val))}" type="text" inputmode="decimal" placeholder="${BWX.includes(e.id)?'0':esc(nS(e.w)||'')}" enterkeyhint="done">`,BWX.includes(e.id)?'+':'')}<em class="why${c.up?' up':''}${c.down?' down':''}">${esc(why)}</em>${c.manual&&c.auto?`<button class="auto" data-auto="${e.id}">Przywróć auto</button>`:''}</div>`;
 }
 const extras=d=>Object.values(S).filter(v=>v&&v.k&&v.k.startsWith('extra-')&&v.date===d&&!v.deleted).sort((a,b)=>(a.created||0)-(b.created||0));
 let ed=null,edKey=null;
@@ -671,8 +678,8 @@ function startOf(e){const s=sessions(e.id);if(!s.length)return null;const f=s[s.
 function renderWd(){const t=ymd(new Date()),i=$('#wdIn');i.value=wd;i.max=t;$('#wdToday').hidden=wd===t;$('#wdbar').classList.toggle('past',wd!==t);$('#wdMsg').textContent=wd===t?'':'Uzupełniasz trening wstecz · '+parse(wd).toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'})}
 function setWd(d,w){setTimeout(updLive);wd=d;for(const k in openSet)delete openSet[k];if(w)day=w;else{const e=S['day-'+d];if(e&&!e.deleted&&e.w)day=e.w}renderPlan()}
 function commitW(inp){
- const id=inp.dataset.id,e=EX.find(x=>x.id===id),v=inp.value.trim();
- if(v===curVal(e).val)return;
+ const id=inp.dataset.id,e=EX.find(x=>x.id===id),v=kgVal(inp.value,BWX.includes(e.id));
+ if(nS(v)===nS(curVal(e).val))return;
  put('ex-'+id,{cur:v});renderPlan();
 }
 
@@ -774,8 +781,27 @@ $('#pick').addEventListener('click',e=>{const b=e.target.closest('button');if(b)
 $('#save').addEventListener('click',()=>{if(!pw){$('#pDate').textContent='Wybierz trening A, B lub C';return}put('day-'+sel,{date:sel,w:pw,note:$('#note').value.trim()});head();renderCal()});
 $('#del').addEventListener('click',()=>{put('day-'+sel,{date:sel,deleted:true});pw=null;$('#note').value='';head();renderCal()});
 
+$('#csv').addEventListener('click',()=>{
+ const q=v=>{const s=String(v??'');return /[";\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+ const nC=v=>{const x=num(v);return x==null?'':String(x).replace('.',',')};
+ const FL={e:'Łatwo',o:'OK',h:'Ciężko'};
+ const rows=[['Data','Typ','Dzień','Ćwiczenie','Seria','Ciężar (kg)','Powtórzenia','Lewa','Prawa','Czas (s)','Ocena','Nazwa treningu dodatkowego']];
+ const R=[];
+ for(const v of Object.values(S)){if(!v||v.deleted)continue;
+  if(v.ex&&v.sets){const e=EX.find(x=>x.id===v.ex);if(!e)continue;const o=EX.indexOf(e);
+   for(const k of Object.keys(v.sets).sort((a,b)=>a-b)){const x=v.sets[k],ts=kind(e)==='ts';R.push([v.date,0,o,+k,[v.date,'Plan',e.d,e.n,k,nC(x.kg),x.reps??'',ts?'':x.l??'',ts?'':x.r??'',ts?[x.l,x.r].filter(Boolean).join(' / '):'',FL[x.f]||'','']])}}
+  else if(v.k&&v.k.startsWith('extra-')&&v.items){v.items.forEach((it,i)=>it.sets.forEach((s,j)=>R.push([v.date,1,i,j,[v.date,'Dodatkowy','',it.n,j+1,nC(s.kg),s.reps??'','','',s.time??'','',v.name||'']])))}
+  else if(v.k&&v.k.startsWith('bw-')&&v.kg){R.push([v.date,2,0,0,[v.date,'Waga ciała','','','',nC(v.kg),'','','','','','']])}}
+ R.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:a[1]-b[1]||a[2]-b[2]||a[3]-b[3]);
+ const csv='\ufeff'+rows.concat(R.map(r=>r[4])).map(r=>r.map(q).join(';')).join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='plan-treningowy-'+ymd(new Date())+'.csv';document.body.append(a);a.click();a.remove();$('#bkMsg').textContent='Plik CSV pobrany – otworzysz go w Excelu lub Arkuszach Google.'});
 $('#exp').addEventListener('click',()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='plan-treningowy-kopia-'+ymd(new Date())+'.json';document.body.append(a);a.click();a.remove();$('#bkMsg').textContent='Kopia pobrana.'});
 $('#imp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d||typeof d!=='object')throw 0;for(const k in d){const v=d[k];if(v&&v.k&&(!S[k]||(v.at||0)>(S[k].at||0)))S[k]=v}saveLocal();all();$('#bkMsg').textContent='Kopia wczytana.'}catch(err){$('#bkMsg').textContent='To nie jest poprawny plik kopii.'}e.target.value=''});
+(function migrate(){let done='';try{done=localStorage.getItem(LS+'-mig1')||''}catch(e){}if(done)return;let ch=0;
+ for(const v of Object.values(S)){if(!v||!v.ex||!v.sets)continue;const e=EX.find(x=>x.id===v.ex);if(!e||kind(e)!=='w')continue;
+  for(const k in v.sets){const x=v.sets[k];if(x.kg==null||x.kg==='')continue;if(/[a-ząćęłńóśźż]/i.test(String(x.kg))&&!/kg/i.test(String(x.kg)))continue;
+   const nv=kgVal(x.kg,BWX.includes(e.id)||/^\s*\+/.test(x.kg));if(nv&&nv!==x.kg){x.kg=nv;ch=1}}}
+ if(ch)saveLocal();try{localStorage.setItem(LS+'-mig1','1')}catch(e){}})();
 day=nextW();
 try{const v=localStorage.getItem(LS+'-view');if(v)view=v}catch(e){}
 show(view);all();
